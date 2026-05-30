@@ -1,0 +1,13 @@
+# One TorGuard SOCKS5 server hostname per line.
+# Copy this file to torguard_list.txt and replace with the entries from your
+# TorGuard account, then run: python scraper.py --check-proxies
+#
+# Example entries (replace or extend):
+au.stealthtunnel.net
+ca.stealthtunnel.net
+fr.stealthtunnel.net
+ger.stealthtunnel.net
+jp.stealthtunnel.net
+nl.stealthtunnel.net
+sg.stealthtunnel.net
+uk.stealthtunnel.net

@@ -22,6 +22,11 @@ LOG_FILE = "hellofresh_scraper.log"
 AVERAGE_DELAY_SECONDS = 40
 DELAY_JITTER_SECONDS = 30
 MAX_CONSECUTIVE_FAILURES = 20
+TORGUARD_LIST_FILE = "torguard_list.txt"
+WORKING_PROXIES_FILE = "working_proxies.txt"
+PROXY_CHECK_PORTS = (1080, 1085, 1090)
+PROXY_CHECK_URL = "https://api.ipify.org"
+PROXY_CHECK_TIMEOUT = 10
 
 REQUEST_HEADERS = {
     "desktop_chrome_windows": {
@@ -81,7 +86,7 @@ def setup_logging():
     logger.propagate = False
 
 
-def get_vpn_servers(proxy_file="working_proxies.txt"):
+def get_vpn_servers(proxy_file=WORKING_PROXIES_FILE):
     """Load verified TorGuard SOCKS5 proxy servers."""
     try:
         with open(proxy_file, "r", encoding="utf-8") as f:
@@ -89,6 +94,57 @@ def get_vpn_servers(proxy_file="working_proxies.txt"):
     except FileNotFoundError:
         logger.error("Proxy file not found: %s", proxy_file)
         return []
+
+
+def probe_proxy_server(server):
+    """Return True if any of the candidate SOCKS5 ports on `server` reach the public internet."""
+    if not USERNAME or not PASSWORD:
+        raise ValueError("TG_USERNAME or TG_PASSWORD is not set.")
+
+    for port in PROXY_CHECK_PORTS:
+        proxy_url = f"socks5h://{USERNAME}:{PASSWORD}@{server}:{port}"
+        proxies = {"http": proxy_url, "https": proxy_url}
+        try:
+            response = requests.get(
+                PROXY_CHECK_URL,
+                proxies=proxies,
+                headers={"Connection": "close"},
+                timeout=PROXY_CHECK_TIMEOUT,
+            )
+            if response.status_code == 200:
+                return True
+        except requests.exceptions.RequestException:
+            continue
+    return False
+
+
+def check_proxies(input_file=TORGUARD_LIST_FILE, output_file=WORKING_PROXIES_FILE):
+    """Validate TorGuard SOCKS5 servers and write the working subset to disk."""
+    try:
+        with open(input_file, "r", encoding="utf-8") as f:
+            candidates = [line.strip() for line in f if line.strip()]
+    except FileNotFoundError:
+        logger.error("Proxy list not found: %s", input_file)
+        return 1
+
+    logger.info("Testing %s candidate proxies from %s", len(candidates), input_file)
+
+    working = []
+    for server in tqdm(candidates, desc="Testing proxies", unit="proxy"):
+        if probe_proxy_server(server):
+            working.append(server)
+
+    with open(output_file, "w", encoding="utf-8") as f:
+        for server in working:
+            f.write(server + "\n")
+
+    logger.info(
+        "%s of %s proxies are working. Saved to %s",
+        len(working),
+        len(candidates),
+        output_file,
+    )
+    return 0
 
 
 def build_proxy_config(server):
@@ -493,8 +549,8 @@ def run_real(args):
 
 def main():
     setup_logging()
-    parser = argparse.ArgumentParser(description="Extract recipe data from a JSON file containing a HelloFresh URL.")
-    parser.add_argument("input_file", help="Path to the input JSON file.")
+    parser = argparse.ArgumentParser(description="Extract recipe data from HelloFresh and manage TorGuard proxies.")
+    parser.add_argument("input_file", nargs="?", help="Path to the input JSON file (not used with --check-proxies).")
     parser.add_argument("output_file", nargs="?", help="Path to the output JSON file.")
     parser.add_argument(
         "--hfresh-data-file",
@@ -506,8 +562,18 @@ def main():
         action="store_true",
         help="Scrape all entries from the input JSON and store one file per recipe in data2/.",
     )
+    parser.add_argument(
+        "--check-proxies",
+        action="store_true",
+        help=f"Validate {TORGUARD_LIST_FILE} and write working entries to {WORKING_PROXIES_FILE}.",
+    )
     args = parser.parse_args()
 
+    if args.check_proxies:
+        return check_proxies()
+
+    if not args.input_file:
+        parser.error("input_file is required unless --check-proxies is used.")
     if not os.path.exists(args.input_file):
         logger.error("Input file not found: %s", args.input_file)
         return 1

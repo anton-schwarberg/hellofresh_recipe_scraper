@@ -1,8 +1,14 @@
 # Local-only / not published
 _archive/
+.claude
 
 # Secrets
 .env
+
+# Proxy lists (account-specific)
+torguard_list.txt
+working_proxies.txt
+hellofresh_scraper.log
 
 # Scraper output
 data2/
