@@ -1,0 +1,12 @@
+{
+    "Name": "Name des Rezepts",
+    "URL": "URL des Rezepts",
+    "dauer": null,
+    "schwierigkeit": null,
+    "cuisine": null,
+    "kategorien": {},
+    "zutaten": [],
+    "zubereitungsschritte": [],
+    "naehrwerte": {},
+    "varianten": []
+}

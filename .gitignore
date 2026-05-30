@@ -1,0 +1,17 @@
+# Local-only / not published
+_archive/
+
+# Secrets
+.env
+
+# Scraper output
+data2/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# OS
+.DS_Store
